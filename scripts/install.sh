@@ -14,9 +14,10 @@ download() {
 
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64) target=x86_64-unknown-linux-gnu ;;
+  Linux/aarch64|Linux/arm64) target=aarch64-unknown-linux-gnu ;;
   Darwin/x86_64) target=x86_64-apple-darwin ;;
   Darwin/arm64|Darwin/aarch64) target=aarch64-apple-darwin ;;
-  *) fail 'Supported runners are Linux x64 and macOS x64/Arm64.' ;;
+  *) fail 'Supported runners are Linux x64/ARM64 and macOS x64/ARM64.' ;;
 esac
 
 repository=https://github.com/runcorpus/corpus
