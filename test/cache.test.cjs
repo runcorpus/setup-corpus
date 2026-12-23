@@ -11,19 +11,26 @@ const { save } = require('../scripts/save.cjs')
 // Exercise the real installer and post-job entry point with an offline release.
 function runner(t, inputs = {}, match) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-corpus-'))
-  const original = process.env
   const home = path.join(root, 'data')
   const store = path.join(home, 'store', 'v1')
   const log = path.join(root, 'log')
-  process.env = {
+  // Update the live environment so child processes inherit the fixture paths.
+  const env = {
     HOME: root, CORPUS_HOME: home, RUNNER_TEMP: root, RUNNER_ARCH: 'ARM64',
-    RUNNER_OS: 'Linux', PATH: root + ':' + original.PATH, GITHUB_PATH: path.join(root, 'path')
+    RUNNER_OS: 'Linux', PATH: root + ':' + process.env.PATH, GITHUB_PATH: path.join(root, 'path'),
+    OLD_CLI: '', FAIL: ''
   }
+  const original = new Map(Object.keys(env).map(key => [key, process.env[key]]))
+  Object.assign(process.env, env)
   t.after(() => {
-    process.env = original
+    for (const [key, value] of original) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
     fs.rmSync(root, { recursive: true, force: true })
   })
   fs.writeFileSync(path.join(root, 'corpus'), `#!/bin/sh
+set -eu
 case "$*" in
   --version) echo "corpus ${inputs['corpus-version'] || '1.0.0-beta.6'}"; exit 0 ;;
   'store trim --help') test -z "$OLD_CLI"; exit $? ;;
