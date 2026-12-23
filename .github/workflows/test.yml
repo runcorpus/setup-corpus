@@ -9,12 +9,53 @@ permissions:
   contents: read
 
 jobs:
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: git diff --exit-code -- dist
+      - run: npm test
+
+  # A job can only see another job's cache after its post step finishes.
+  cache-save:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./
+        with:
+          corpus-version: '1.0.0-beta.6'
+          cache: true
+          cache-key: smoke-${{ github.run_id }}
+      - run: corpus --json status
+
+  cache-restore:
+    needs: cache-save
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./
+        id: setup
+        with:
+          corpus-version: '1.0.0-beta.6'
+          cache: true
+          cache-key: smoke-${{ github.run_id }}
+      - name: Verify the previous job's store was restored
+        env:
+          MATCHED_KEY: ${{ steps.setup.outputs.cache-matched-key }}
+        run: |
+          # The jobs may straddle UTC midnight.
+          [[ -n "$MATCHED_KEY" ]]
+          corpus --json status
+
   setup:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
-        corpus-version: [latest, '1.0.0-beta.4', '0.5.3']
+        corpus-version: [latest, '1.0.0-beta.6', '0.5.3']
         exclude:
           # 0.5.3 has no Linux ARM64 archive.
           - os: ubuntu-24.04-arm

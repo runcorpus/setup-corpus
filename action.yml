@@ -1,21 +1,31 @@
 name: Setup Corpus
-description: Install the Corpus CLI, add it to PATH, and start the daemon.
+description: Install the Corpus CLI, optionally cache the V1 store, and start the daemon.
 
 inputs:
   corpus-version:
     description: Corpus version to install, or latest for the latest stable release.
     required: false
     default: latest
+  cache:
+    description: Restore and save the V1 store using GitHub Actions cache.
+    required: false
+    default: 'false'
+  cache-key:
+    description: Cache namespace shared by jobs using the same corpus.
+    required: false
+    default: default
+  cache-size:
+    description: Target resident chunk size before saving. Defaults to 1GiB when store trim is available.
+    required: false
+
+outputs:
+  cache-hit:
+    description: Whether the exact daily key was restored. False for a prefix match or a miss.
+  cache-matched-key:
+    description: Key of the restored cache, including a prefix match. Empty on a miss.
 
 runs:
-  using: composite
-  steps:
-    - name: Install Corpus
-      shell: bash
-      env:
-        CORPUS_VERSION: ${{ inputs.corpus-version }}
-      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
-
-    - name: Start Corpus daemon
-      shell: bash
-      run: corpus daemon start
+  using: node24
+  main: scripts/setup.cjs
+  post: scripts/save.cjs
+  post-if: success()
